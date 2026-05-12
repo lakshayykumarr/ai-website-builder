@@ -38,6 +38,10 @@ export async function POST(request) {
             },
         });
     } catch (error) {
+        console.error("CODE GEN CRASHED BECAUSE:", error);
+        // ADD THIS LINE TO REVEAL THE ERROR:
+        console.error("GOOGLE AI CRASHED BECAUSE:", error); 
+
         return new Response(JSON.stringify({ 
             error: error.message,
             success: false 
@@ -46,4 +50,4 @@ export async function POST(request) {
             headers: { 'Content-Type': 'application/json' },
         });
     }
-} 
+}

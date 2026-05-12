@@ -1,28 +1,35 @@
 import { chatSession } from "@/configs/AiModel";
+import Prompt from "@/data/Prompt"; // <-- Don't forget this import!
 
-export async function POST(req) {
-    const {prompt} = await req.json();
-
+export async function POST(request) {
     try {
-        const result = await chatSession.sendMessageStream(prompt);
+        const { prompt } = await request.json();
+        
+        // This array is what makes this route act as an "Enhancer" instead of a normal chat
+        const result = await chatSession.sendMessageStream([
+            Prompt.ENHANCE_PROMPT_RULES,
+            `Original prompt: ${prompt}`
+        ]);
         
         const encoder = new TextEncoder();
         const stream = new ReadableStream({
             async start(controller) {
+                let fullText = '';
                 try {
-                    let fullText = '';
+                    // Try to read the whole stream
                     for await (const chunk of result.stream) {
                         const chunkText = chunk.text();
                         fullText += chunkText;
                         controller.enqueue(encoder.encode(`data: ${JSON.stringify({chunk: chunkText})}\n\n`));
                     }
-                    // Send final complete response
-                    controller.enqueue(encoder.encode(`data: ${JSON.stringify({result: fullText, done: true})}\n\n`));
-                    controller.close();
-                } catch (e) {
-                    controller.enqueue(encoder.encode(`data: ${JSON.stringify({error: e.message || 'AI chat failed'})}\n\n`));
-                    controller.close();
+                } catch (streamError) {
+                    // Don't crash if it hiccups!
+                    console.warn("Enhance prompt stream interrupted, salvaging text...", streamError);
                 }
+                
+                // Send final complete response - Frontend expects 'enhancedPrompt' here
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify({enhancedPrompt: fullText.trim(), done: true})}\n\n`));
+                controller.close();
             },
         });
 
@@ -33,8 +40,12 @@ export async function POST(req) {
                 'Connection': 'keep-alive',
             },
         });
-    } catch(e) {
-        return new Response(JSON.stringify({error: e.message || 'AI chat failed'}), {
+    } catch (e) {
+        console.error("FATAL ENHANCE PROMPT CRASH:", e);
+        return new Response(JSON.stringify({ 
+            error: e.message || 'Prompt enhancement failed',
+            success: false 
+        }), {
             status: 500,
             headers: { 'Content-Type': 'application/json' },
         });

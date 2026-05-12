@@ -4,13 +4,16 @@ const {
     HarmBlockThreshold,
 } = require("@google/generative-ai");
 
-const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+const apiKey = process.env.GEMINI_API_KEY;
 const genAI = new GoogleGenerativeAI(apiKey);
 
-const model = genAI.getGenerativeModel({
-    model: "gemini-flash-lite-latest",
-});
 
+// Inside configs/AiModel.jsx
+
+const model = genAI.getGenerativeModel({
+  // Switch to the Gemini 3 Flash model
+  model: "gemini-3-flash-preview", 
+});
 const generationConfig = {
     temperature: 1,
     topP: 0.95,
